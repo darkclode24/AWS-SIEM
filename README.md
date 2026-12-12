@@ -2,8 +2,8 @@
 
 ![Cover](images/cover.png)
 
-![Live Dashboard](https://img.shields.io/badge/Live_Dashboard-CloudFront-blue?style=flat&logo=amazon-aws)
-![Technical Writeup](https://img.shields.io/badge/Technical_Writeup-WRITEUP.md-success?style=flat&logo=markdown)
+[![Live Dashboard](https://img.shields.io/badge/Live_Dashboard-CloudFront-blue?style=flat&logo=amazon-aws)](https://d35xk6zzbitrov.cloudfront.net)
+[![Technical Writeup](https://img.shields.io/badge/Technical_Writeup-WRITEUP.md-success?style=flat&logo=markdown)](./WRITEUP.md)
 ![AWS](https://img.shields.io/badge/AWS-ap--southeast--3-orange?style=flat&logo=amazon-aws)
 ![Monthly Cost](https://img.shields.io/badge/Estimated_Cost-~$14/mo-green?style=flat)
 
