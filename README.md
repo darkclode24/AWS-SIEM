@@ -3,7 +3,7 @@
 ![Cover](images/cover.png)
 
 [![Live Dashboard](https://img.shields.io/badge/Live_Dashboard-CloudFront-blue?style=flat&logo=amazon-aws)](https://d35xk6zzbitrov.cloudfront.net)
-[![Technical Writeup](https://img.shields.io/badge/Technical_Writeup-WRITEUP.md-success?style=flat&logo=markdown)](./WRITEUP.md)
+[![Documentation](https://img.shields.io/badge/Documentation-GitBook-success?style=flat&logo=gitbook)](https://bintdev.gitbook.io/docs/aws-siem)
 ![AWS](https://img.shields.io/badge/AWS-ap--southeast--3-orange?style=flat&logo=amazon-aws)
 ![Monthly Cost](https://img.shields.io/badge/Estimated_Cost-~$14/mo-green?style=flat)
 
@@ -12,7 +12,7 @@ Signal / Intercept is a cloud-based SIEM and threat monitoring lab built on AWS.
 The project runs for approximately **$14.06 USD per month** in the Jakarta region (`ap-southeast-3`), with the EC2 instance and its public IPv4 address accounting for nearly all of the cost. Alerting and data export tasks run on serverless services that fit comfortably within the AWS Free Tier.
 
 > **Need the full implementation details?**  
-> All configuration files, firewall rules, CloudWatch Insights query syntax, and code patches are documented in the [Technical Writeup (WRITEUP.md)](./WRITEUP.md).
+> All configuration files, firewall rules, CloudWatch Insights queries, and code patches are documented on **[GitBook](https://bintdev.gitbook.io/docs/aws-siem)**.
 
 ---
 
@@ -113,7 +113,6 @@ All 17 file-transfer and payload events generated immediate Telegram alerts with
 ```
 .
 ├── README.md               # Project overview and portfolio summary
-├── WRITEUP.md              # Technical writeup and implementation details
 ├── images/                 # Architecture diagrams, dashboards, and alert screenshots
 │   ├── arch-new.png        # System architecture diagram
 │   ├── cover.png           # Repository cover banner
