@@ -1,4 +1,4 @@
-# Signal / Intercept: AWS CloudWatch-Based SIEM &amp; Honeypot
+# Signal / Intercept: AWS CloudWatch-Based SIEM & Honeypot
 
 ![Cover](images/cover.png)
 
@@ -7,54 +7,32 @@
 ![AWS](https://img.shields.io/badge/AWS-ap--southeast--3-orange?style=flat&logo=amazon-aws)
 ![Monthly Cost](https://img.shields.io/badge/Estimated_Cost-~$14/mo-green?style=flat)
 
-Signal / Intercept is a cloud-based SIEM and threat monitoring lab built on AWS. It uses an EC2 instance running a Cowrie honeypot as an SSH telemetry source, streams events into Amazon CloudWatch Logs, processes detections with AWS Lambda, sends real-time alerts to Telegram, and visualizes attacker activity on a public CloudFront dashboard.
+Signal / Intercept is an AWS SIEM and threat monitoring lab running in Jakarta (`ap-southeast-3`). An EC2 instance hosts a Cowrie SSH honeypot that streams JSON events into Amazon CloudWatch Logs, AWS Lambda handles real-time and scheduled detections with DynamoDB deduplication, alerts go to Telegram, and an hourly exporter publishes a static 3D threat globe on CloudFront.
 
-The project runs for approximately **$14.06 USD per month** in the Jakarta region (`ap-southeast-3`), with the EC2 instance and its public IPv4 address accounting for nearly all of the cost. Alerting and data export tasks run on serverless services that fit comfortably within the AWS Free Tier.
+Baseline cost sits around **$14.06 USD per month**, mostly for the EC2 instance and its public IPv4 address. Alerting and dashboard exports run on serverless services inside the AWS Free Tier. Full configuration files, firewall rules, CloudWatch Insights queries, and code notes are on **[GitBook](https://bintdev.gitbook.io/docs/aws-siem)**.
 
-> **Need the full implementation details?**  
-> All configuration files, firewall rules, CloudWatch Insights queries, and code patches are documented on **[GitBook](https://bintdev.gitbook.io/docs/aws-siem)**.
+## Overview
 
----
+CloudWatch Logs subscription filters push high-confidence events (successful logins, file uploads, and downloads) directly to Lambda for sub-three-second Telegram alerts, while scheduled Logs Insights queries pair with DynamoDB TTL keys to deduplicate credential bursts.
 
-## Overview &amp; Highlights
+Cowrie runs unprivileged via systemd's `CAP_NET_BIND_SERVICE` with host SSH replaced by AWS SSM Session Manager. `nftables` blocks AWS IMDS (`169.254.169.254`) and internal subnets while letting monitored payload downloads through. An hourly Lambda writes 24-hour telemetry to static JSON feeds on S3 behind CloudFront Origin Access Control (OAC) so traffic spikes on the WebGL globe do not trigger query charges.
 
-- **Near Real-Time Alerts & Deduplication**: CloudWatch Logs subscription filters push high-confidence events directly to Lambda for sub-second Telegram alerts, while scheduled Insights queries paired with DynamoDB TTL deduplicate high-volume credential bursts.
-- **Defense-in-Depth Honeypot Isolation**: Cowrie runs unprivileged via systemd's `CAP_NET_BIND_SERVICE` with host SSH replaced by AWS SSM Session Manager, while strict `nftables` rules block AWS IMDS (`169.254.169.254`) and internal subnets while safely capturing payload downloads.
-- **Cost-Optimized Static Dashboard**: An hourly Lambda compiles 24-hour telemetry into static JSON feeds on S3, served globally through Amazon CloudFront with Origin Access Control (OAC) and an interactive WebGL globe to keep query costs flat regardless of traffic.
-
----
-
-## Architecture &amp; Data Flow
+## Architecture & Data Flow
 
 <p align="center">
   <img src="images/arch-new.png" alt="Architecture Overview" width="85%">
 </p>
 
-The telemetry pipeline operates across four stages:
-
-**Sensor Ingress**
-
-Attackers connect to Cowrie on port 22. The honeypot simulates a UNIX shell, logging authentication attempts, interactive sessions, and file transfers as structured JSON.
-
-**Log Collection**
-
-The CloudWatch Agent writes the local JSON log to `/honeypot/cowrie`. High-confidence events stream immediately to the detector Lambda via a Subscription Filter.
-
-**Burst Detection &amp; Deduplication**
-
-Scheduled CloudWatch Logs Insights queries run every 5 minutes to identify credential-guessing bursts (5 or more attempts per IP). When EventBridge signals query completion, Lambda checks DynamoDB to suppress repeated alerts for known attackers.
-
-**Alerting &amp; Web Export**
-
-Qualified events are sent to Telegram with source country flags and event context. Separately, an hourly export Lambda generates static JSON documents for the public dashboard.
-
----
+1. **Sensor ingress:** Attackers connect to Cowrie on port 22. The honeypot simulates a UNIX shell and logs authentication attempts, interactive sessions, and file transfers as JSON.
+2. **Log collection:** The CloudWatch Agent ships `cowrie.json` to `/honeypot/cowrie`. High-confidence events stream straight to the detector Lambda through a subscription filter.
+3. **Burst detection & deduplication:** EventBridge runs CloudWatch Logs Insights queries every 5 minutes to catch credential-guessing bursts (5 or more attempts per IP). When a query finishes, Lambda checks DynamoDB TTL records so overlapping windows do not repeat alerts for the same IP.
+4. **Alerting & web export:** Qualified events go to Telegram with country flags and session context. An hourly export Lambda updates the static JSON files for the public dashboard.
 
 ## Visual Showcase
 
 ### Live Threat Dashboard
 
-The public dashboard shows attacker coordinates on a 3D globe along with top targeted usernames, passwords, shell commands, and captured downloads.
+The public dashboard maps attacker coordinates on a 3D globe alongside top targeted usernames, passwords, shell commands, and captured downloads.
 
 <p align="center">
   <img src="images/public-dash.png" alt="Public Dashboard" width="90%">
@@ -68,45 +46,35 @@ Alerts include detection type, attacker IP, country flag, credentials, shell com
   <img src="images/telegram.png" alt="Telegram Alert" width="60%">
 </p>
 
----
-
 ## Attack Telemetry (Initial 15-Day Sample)
 
-The table below summarizes activity captured during an initial 15-day observation window (July 29 to August 12, 2026):
+Between July 29 and August 12, 2026, the sensor recorded:
 
+| Metric | Count |
+| :--- | :--- |
+| Total inbound connections | 2,123 |
+| SSH authentication attempts | 1,193 |
+| Unique attacker source IPs | 293 |
+| Shell commands entered | 276 |
+| Payload downloads captured | 8 |
+| File uploads captured | 9 |
 
-| Metric                          | Count |
-| :------------------------------- | :----- |
-| **Total Inbound Connections**   | 2,123 |
-| **SSH Authentication Attempts** | 1,193 |
-| **Unique Attacker Source IPs**  | 293   |
-| **Shell Commands Entered**      | 276   |
-| **Payload Downloads Captured**  | 8     |
-| **File Uploads Captured**       | 9     |
-
-
-All 17 file-transfer and payload events generated immediate Telegram alerts with the associated source IP and payload details.
-
----
+All 17 file-transfer and payload events triggered immediate Telegram alerts with source IP and payload details.
 
 ## Technologies Used
 
-
-| Category                     | Tools &amp; Services                                                           |
-| :---------------------------- | :------------------------------------------------------------------------------ |
-| **Cloud Provider**           | Amazon Web Services (AWS) in Jakarta (`ap-southeast-3`)                        |
-| **Compute &amp; Sensor**     | Amazon EC2, Cowrie Honeypot, Python                                            |
-| **Host Security**            | Ubuntu Linux, `nftables`, Linux Capabilities (`CAP_NET_BIND_SERVICE`), AWS SSM |
-| **Logging &amp; Queries**    | Amazon CloudWatch Logs, CloudWatch Agent, Logs Insights                        |
-| **Serverless Logic**         | AWS Lambda, Amazon EventBridge, Amazon SQS (Dead-Letter Queue)                 |
-| **State &amp; Secrets**      | Amazon DynamoDB (On-Demand with TTL), AWS Secrets Manager                      |
-| **Alerts &amp; Geolocation** | Telegram Bot API, `ip-api.com`                                                 |
-| **Storage &amp; CDN**        | Amazon S3, Amazon CloudFront (Origin Access Control)                           |
-| **Frontend**                 | Globe.gl (Three.js / WebGL), HTML5, JavaScript, CSS3                           |
-| **Deployment**               | PowerShell automation (`code/infra.ps1`), AWS CLI                              |
-
-
----
+| Category | Tools & Services |
+| :--- | :--- |
+| Cloud provider | Amazon Web Services (AWS) in Jakarta (`ap-southeast-3`) |
+| Compute & sensor | Amazon EC2, Cowrie Honeypot, Python |
+| Host security | Ubuntu Linux, `nftables`, Linux Capabilities (`CAP_NET_BIND_SERVICE`), AWS SSM |
+| Logging & queries | Amazon CloudWatch Logs, CloudWatch Agent, Logs Insights |
+| Serverless logic | AWS Lambda, Amazon EventBridge, Amazon SQS (Dead-Letter Queue) |
+| State & secrets | Amazon DynamoDB (On-Demand with TTL), AWS Secrets Manager |
+| Alerts & geolocation | Telegram Bot API, `ip-api.com` |
+| Storage & CDN | Amazon S3, Amazon CloudFront (Origin Access Control) |
+| Frontend | Globe.gl (Three.js / WebGL), HTML5, JavaScript, CSS3 |
+| Deployment | PowerShell automation (`code/infra.ps1`), AWS CLI |
 
 ## Repository Structure
 
@@ -131,17 +99,13 @@ All 17 file-transfer and payload events generated immediate Telegram alerts with
     └── globe.gl.min.js     # 3D Globe visualization library
 ```
 
----
-
 ## Acknowledgements & Citations
 
-This project integrates and builds upon several open-source tools, libraries, and datasets:
+This project builds on several open-source tools, libraries, and datasets:
 
-- **[Globe.gl](https://github.com/vasturiano/globe.gl)** by Vasco Asturiano – WebGL 3D globe visualization library used for the interactive threat map.
-- **[Three.js](https://github.com/mrdoob/three.js)** by Ricardo Cabello (Mr.doob) & contributors – WebGL 3D rendering engine powering the globe visualization.
-- **[World Atlas / TopoJSON](https://github.com/topojson/world-atlas)** by Mike Bostock & [Natural Earth](https://www.naturalearthdata.com/) – 1:110m vector geographic datasets (`site/countries-110m.json`) providing country polygon boundaries.
-- **[Cowrie Honeypot](https://github.com/cowrie/cowrie)** by Michel Oosterhof & contributors – Medium-to-high interaction SSH sensor providing the raw telemetry stream.
-- **[IP-API](https://ip-api.com/)** – IP geolocation batch API used by AWS Lambda to enrich attacker telemetry with coordinates and country data.
-- **Typography** – [Fraunces](https://github.com/undercasetype/Fraunces) by Undercase Type and [IBM Plex Mono](https://github.com/IBM/plex) by IBM (SIL Open Font License).
-
-
+- **[Globe.gl](https://github.com/vasturiano/globe.gl)** by Vasco Asturiano: WebGL 3D globe visualization library for the threat map.
+- **[Three.js](https://github.com/mrdoob/three.js)** by Ricardo Cabello (Mr.doob) and contributors: WebGL 3D rendering engine behind the globe.
+- **[World Atlas / TopoJSON](https://github.com/topojson/world-atlas)** by Mike Bostock and [Natural Earth](https://www.naturalearthdata.com/): 1:110m vector geographic datasets (`site/countries-110m.json`) for country boundaries.
+- **[Cowrie Honeypot](https://github.com/cowrie/cowrie)** by Michel Oosterhof and contributors: medium-to-high interaction SSH sensor providing the telemetry stream.
+- **[IP-API](https://ip-api.com/)**: IP geolocation batch API used by AWS Lambda to enrich attacker telemetry with coordinates and country data.
+- **Typography:** [Fraunces](https://github.com/undercasetype/Fraunces) by Undercase Type and [IBM Plex Mono](https://github.com/IBM/plex) by IBM (SIL Open Font License).
